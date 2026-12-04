@@ -4,7 +4,7 @@ from datetime import date
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from stacked.core.config import HN_API, HN_HIT_PER_PAGE, HN_NUM_COMMENTS, HN_POINTS, HN_TIMEOUT
+from stacked.core.config import HN_API, HN_CANDIDATES_PER_DAY, HN_HIT_PER_PAGE, HN_NUM_COMMENTS, HN_POINTS, HN_TIMEOUT
 from stacked.core.dates import day_bounds
 
 
@@ -78,3 +78,7 @@ def collect_hackernews(target: date) -> list[HNArticle]:
     parameter = make_parameter(target)
     response = fetch_hackernews(parameter=parameter)
     return parse_hackernews(response)
+
+
+def select_top_articles(articles: list[HNArticle], n: int = HN_CANDIDATES_PER_DAY) -> list[HNArticle]:
+    return sorted(articles, key=lambda x: x.points, reverse=True)[:n]
