@@ -14,6 +14,7 @@ from stacked.pipeline.source.hackernews import (
     fetch_hackernews,
     make_parameter,
     parse_hackernews,
+    select_top_articles,
 )
 
 
@@ -208,3 +209,16 @@ def test_parse_hackernews_with_key_error():
         parse_hackernews(response)
 
     assert isinstance(e.value.__cause__, KeyError)
+
+
+def test_sort_article_by_points():
+
+    articles = [
+        HNArticle(
+            object_id=f"{i}", title="ai news", url="https://ai.news", created_at="2099-99-99", points=i, num_comments=10
+        )
+        for i in range(5)
+    ]
+
+    sorted_article = select_top_articles(articles=articles, n=3)
+    assert [a.points for a in sorted_article] == [4, 3, 2]
