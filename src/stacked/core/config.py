@@ -9,3 +9,7 @@ HN_POINTS = 100
 HN_NUM_COMMENTS = 50
 HN_HIT_PER_PAGE = 500
 HN_TIMEOUT = 10
+
+# 원문 수집
+CONTENT_TIMEOUT = 10
+CONTENT_USER_AGENT = "Mozilla/5.0 (compatible; stacked/0.1)"

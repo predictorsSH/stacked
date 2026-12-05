@@ -25,6 +25,10 @@ class HNArticle(BaseModel):
     num_comments: int = Field(description="댓글 수")
 
 
+class HNArticleWithContent(HNArticle):
+    content: str = Field(description="본문 내용")
+
+
 def make_parameter(target_date: date, *, points: int = HN_POINTS, comments: int = HN_NUM_COMMENTS) -> dict:
 
     start, end = day_bounds(target_date)
