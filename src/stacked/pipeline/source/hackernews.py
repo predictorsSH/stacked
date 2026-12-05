@@ -1,11 +1,23 @@
 import json
+import logging
 from datetime import date
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from stacked.core.config import HN_API, HN_CANDIDATES_PER_DAY, HN_HIT_PER_PAGE, HN_NUM_COMMENTS, HN_POINTS, HN_TIMEOUT
+from stacked.core.config import (
+    ARTICLES_PER_DAY,
+    HN_API,
+    HN_CANDIDATES_PER_DAY,
+    HN_HIT_PER_PAGE,
+    HN_NUM_COMMENTS,
+    HN_POINTS,
+    HN_TIMEOUT,
+)
 from stacked.core.dates import day_bounds
+from stacked.pipeline.content import ContentFetchError, fetch_content
+
+logger = logging.getLogger(__name__)
 
 
 class HNFetchError(Exception):
@@ -86,3 +98,26 @@ def collect_hackernews(target: date) -> list[HNArticle]:
 
 def select_top_articles(articles: list[HNArticle], n: int = HN_CANDIDATES_PER_DAY) -> list[HNArticle]:
     return sorted(articles, key=lambda x: x.points, reverse=True)[:n]
+
+
+def fetch_hn_contents(articles: list[HNArticle], n: int = ARTICLES_PER_DAY) -> list[HNArticleWithContent]:
+    """points 높은 것부터 본문 가져오기를 시도하고, 실패한 글은 건너뛴다. 본문 가져오기 성공한 최대 ARTICLES_PER_DAY개의 글을 반환한다."""
+
+    results = []
+    for article in articles:
+        if len(results) >= n:
+            break
+
+        if article.url is None:
+            logger.info("url이 없어 건너 뜁니다.(object_id=%s)", article.object_id)
+            continue
+
+        try:
+            content = fetch_content(article.url)
+        except ContentFetchError as e:
+            logger.warning("본문 수집에 실패해 건너뜁니다 (object_id=%s): %s", article.object_id, e)
+            continue
+
+        results.append(HNArticleWithContent(**article.model_dump(), content=content))
+
+    return results
