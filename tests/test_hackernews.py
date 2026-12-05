@@ -6,12 +6,15 @@ import pytest
 from pydantic import ValidationError
 
 from stacked.core.config import HN_API, HN_HIT_PER_PAGE
+from stacked.pipeline.content import ContentFetchError
 from stacked.pipeline.source import hackernews
 from stacked.pipeline.source.hackernews import (
     HNArticle,
+    HNArticleWithContent,
     HNFetchError,
     HNParseError,
     fetch_hackernews,
+    fetch_hn_contents,
     make_parameter,
     parse_hackernews,
     select_top_articles,
@@ -222,3 +225,44 @@ def test_sort_article_by_points():
 
     sorted_article = select_top_articles(articles=articles, n=3)
     assert [a.points for a in sorted_article] == [4, 3, 2]
+
+
+def make_article(object_id: str, url: str | None) -> HNArticle:
+    return HNArticle(
+        object_id=object_id,
+        title=f"title {object_id}",
+        url=url,
+        created_at="2099-01-01",
+        points=100,
+        num_comments=10,
+    )
+
+
+def test_fetch_article_contents(monkeypatch):
+    articles = [
+        make_article("1", "https://ok.com/1"),
+        make_article("2", None),
+        make_article("3", "https://fail.com/3"),
+        make_article("4", "https://ok.com/4"),
+        make_article("5", "https://ok.com/5"),
+    ]
+
+    expected = [
+        HNArticleWithContent(
+            **make_article("1", "https://ok.com/1").model_dump(),
+            content="content of https://ok.com/1",
+        ),
+        HNArticleWithContent(
+            **make_article("4", "https://ok.com/4").model_dump(),
+            content="content of https://ok.com/4",
+        ),
+    ]
+
+    def fake_fetch_contents(url):
+        if "fail" in url:
+            raise ContentFetchError("...")
+        return f"content of {url}"
+
+    monkeypatch.setattr(hackernews, "fetch_content", fake_fetch_contents)
+    result = fetch_hn_contents(articles=articles, n=2)
+    assert result == expected
