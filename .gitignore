@@ -290,3 +290,7 @@ tmbootpicker.efi
 
 # big file
 /data
+
+# private
+ROADMAP.md
+response_example.json
