@@ -1,7 +1,11 @@
 from datetime import datetime
 from typing import Literal
 
+import anthropic
 from pydantic import BaseModel, Field, model_validator
+
+from stacked.core.config import DIGEST_EFFORT, DIGEST_MAX_TOKENS, DIGEST_MODEL
+from stacked.pipeline.source.hackernews import HNArticleWithContent
 
 
 class KeyExpression(BaseModel):
@@ -36,3 +40,20 @@ class DigestRecord(BaseModel):
     model: str = Field(description="생성에 쓴 LLM 모델 ID")
     generated_at: datetime
     digest: ArticleDigest
+
+
+class DigestGenerationError(Exception):
+    """LLM으로 요약본 생성이 실패했을 때 나는 예외"""
+
+
+def generate_digest(client: anthropic.Anthropic, article: HNArticleWithContent) -> ArticleDigest:
+
+    response = client.messages.parse(
+        model=DIGEST_MODEL,
+        max_tokens=DIGEST_MAX_TOKENS,
+        output_format=ArticleDigest,
+        messages=[{"role": "user", "content": f"title: {article.title}\n\ncontent: {article.content}"}],
+        system="Summarize the article in English and translate each sentence into Korean.",
+        output_config={"effort": DIGEST_EFFORT},
+    )
+    return response.parsed_output

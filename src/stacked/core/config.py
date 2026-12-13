@@ -14,3 +14,8 @@ HN_CANDIDATES_PER_DAY = 10
 # 원문 수집
 CONTENT_TIMEOUT = 10
 CONTENT_USER_AGENT = "Mozilla/5.0 (compatible; stacked/0.1)"
+
+# LLM
+DIGEST_MODEL = "claude-haiku-5-5"
+DIGEST_MAX_TOKENS = 16000
+DIGEST_EFFORT = "low"
