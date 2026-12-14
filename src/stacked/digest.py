@@ -2,10 +2,28 @@ from datetime import datetime
 from typing import Literal
 
 import anthropic
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from stacked.core.config import DIGEST_EFFORT, DIGEST_MAX_TOKENS, DIGEST_MODEL
 from stacked.pipeline.source.hackernews import HNArticleWithContent
+
+DIGEST_SYSTEM_PROMPT = """\
+영어 기술 글을 한국 개발자를 위한 학습 자료로 바꾼다. 독자는 영어 기술 문서를 읽을 수 있는 개발자다.
+목표는 글의 내용을 이해하면서, 실제 기술 글에 쓰인 자연스러운 영어 표현과 문맥에 따른 의미를 익히는 것이다.
+
+요약
+- 글의 핵심을 영어 3~5문장으로 요약한다. 한 문장은 25단어 이내로 쓴다.
+- 원문의 핵심 주장과 논리 흐름을 유지하고, 원문에 없는 정보나 해석을 더하지 않는다.
+- 원문에서 실제로 쓰인 어휘와 표현을 최대한 살려서 쓴다. 학습 대상은 원문의 영어다.
+- 직역보다 의미 전달을 우선하되 원문의 뉘앙스를 유지한다.
+
+키 표현
+- 표현은 그 요약 문장 안에 실제로 있는 것만 고른다. 문장마다 최대 2개이고, 개수보다 학습 가치를 우선한다.
+- 단어 뜻을 각각 알아도 전체 의미를 짐작하기 어려운 표현을 고른다: 구동사, 관용구, 문맥에서 특수한 뜻으로 쓰인 동사와 기술 용어.
+- 일상에서의 뜻과 기술 문맥에서의 뜻이 다른 표현도 고를 수 있다.
+- 단어 뜻을 합치면 바로 이해되는 명사구(예: signing key, database schema, API endpoint), 기초 단어, 기초 기술 용어는 고르지 않는다. 전문적으로 보인다는 이유만으로 고르지 않는다.
+- 고를 만한 표현이 없으면 빈 리스트로 둔다. 억지로 채우지 않는다.
+"""
 
 
 class KeyExpression(BaseModel):
@@ -48,12 +66,35 @@ class DigestGenerationError(Exception):
 
 def generate_digest(client: anthropic.Anthropic, article: HNArticleWithContent) -> ArticleDigest:
 
-    response = client.messages.parse(
-        model=DIGEST_MODEL,
-        max_tokens=DIGEST_MAX_TOKENS,
-        output_format=ArticleDigest,
-        messages=[{"role": "user", "content": f"title: {article.title}\n\ncontent: {article.content}"}],
-        system="Summarize the article in English and translate each sentence into Korean.",
-        output_config={"effort": DIGEST_EFFORT},
-    )
+    try:
+        response = client.messages.parse(
+            model=DIGEST_MODEL,
+            max_tokens=DIGEST_MAX_TOKENS,
+            output_format=ArticleDigest,
+            messages=[{"role": "user", "content": f"title: {article.title}\n\ncontent: {article.content}"}],
+            system=DIGEST_SYSTEM_PROMPT,
+            output_config={"effort": DIGEST_EFFORT},
+        )
+    except anthropic.APITimeoutError as e:
+        raise DigestGenerationError(f"LLM 응답 시간이 초과되었습니다 (object_id={article.object_id})") from e
+    except anthropic.APIConnectionError as e:
+        raise DigestGenerationError(f"LLM API에 연결하지 못했습니다 (object_id={article.object_id})") from e
+    except anthropic.APIStatusError as e:
+        raise DigestGenerationError(
+            f"LLM API가 에러 응답을 보냈습니다 (object_id={article.object_id}, status={e.status_code})"
+        ) from e
+    except ValidationError as e:
+        raise DigestGenerationError(
+            f"LLM 응답이 스키마 검증을 통과하지 못했습니다 (object_id={article.object_id}): {e}"
+        ) from e
+
+    if response.stop_reason == "refusal":
+        category = response.stop_details.category if response.stop_details else None
+        raise DigestGenerationError(
+            f"안전 정책에 따라 요약이 거절되었습니다 (object_id={article.object_id}, category={category})"
+        )
+    if response.parsed_output is None:
+        raise DigestGenerationError(
+            f"LLM 응답에 요약 결과가 없습니다 (object_id={article.object_id}, stop_reason={response.stop_reason})"
+        )
     return response.parsed_output
