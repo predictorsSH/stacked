@@ -1,3 +1,5 @@
+import json
+from datetime import date, datetime
 from types import SimpleNamespace
 
 import anthropic
@@ -5,7 +7,17 @@ import httpx
 import pydantic
 import pytest
 
-from stacked.digest import ArticleDigest, DigestGenerationError, SentencePair, generate_digest
+from stacked.core.config import DIGEST_MODEL
+from stacked.core.dates import TZ
+from stacked.digest import (
+    ArticleDigest,
+    DigestGenerationError,
+    SentencePair,
+    build_digest_record,
+    generate_digest,
+    load_digests,
+    save_digests,
+)
 from stacked.pipeline.source.hackernews import HNArticleWithContent
 
 EN = "The team added rate limiting to keep the API from being overwhelmed by bots."
@@ -165,3 +177,75 @@ def test_parsed_output_is_none():
     client = FakeClient(messages)
     with pytest.raises(DigestGenerationError, match="요약 결과가 없습니다"):
         generate_digest(client, make_test_article())
+
+
+# build_digest_record, save_digests, load_digests
+
+TARGET_DATE = date(2026, 12, 11)
+GENERATED_AT = datetime(2026, 12, 16, 9, 0, tzinfo=TZ)
+
+
+def make_test_digest():
+    return ArticleDigest(sentences=[SentencePair.model_validate(make_sentence([EXPRESSION_IN_SENTENCE]))])
+
+
+def make_test_record():
+    return build_digest_record(make_test_article(), make_test_digest(), generated_at=GENERATED_AT)
+
+
+def read_index(base_dir):
+    return json.loads((base_dir / "index.json").read_text(encoding="utf-8"))
+
+
+def test_build_digest_record_fills_fields_from_article():
+    article = make_test_article()
+    digest = make_test_digest()
+
+    record = build_digest_record(article, digest, generated_at=GENERATED_AT)
+
+    assert record.source == "hackernews"
+    assert record.source_id == article.object_id
+    assert record.title == article.title
+    assert record.url == article.url
+    assert record.model == DIGEST_MODEL
+    assert record.generated_at == GENERATED_AT
+    assert record.digest == digest
+
+
+def test_save_then_load_returns_same_records(tmp_path):
+    record = make_test_record()
+
+    path = save_digests(TARGET_DATE, [record], tmp_path)
+    loaded = load_digests(TARGET_DATE, tmp_path)
+
+    assert path == tmp_path / "2026-12-11.json"
+    assert loaded == [record]
+    assert loaded[0].generated_at.utcoffset() == GENERATED_AT.utcoffset()
+
+
+def test_save_creates_missing_base_dir(tmp_path):
+    base_dir = tmp_path / "data" / "digests"
+
+    save_digests(TARGET_DATE, [make_test_record()], base_dir)
+
+    assert (base_dir / "2026-12-11.json").exists()
+
+
+def test_save_adds_date_to_index_in_order(tmp_path):
+    save_digests(date(2026, 12, 11), [make_test_record()], tmp_path)
+    save_digests(date(2026, 12, 9), [make_test_record()], tmp_path)
+
+    assert read_index(tmp_path) == ["2026-12-09", "2026-12-11"]
+
+
+def test_save_same_date_twice_overwrites_file_and_keeps_one_index_entry(tmp_path):
+    save_digests(TARGET_DATE, [make_test_record(), make_test_record()], tmp_path)
+    save_digests(TARGET_DATE, [make_test_record()], tmp_path)
+
+    assert len(load_digests(TARGET_DATE, tmp_path)) == 1
+    assert read_index(tmp_path) == ["2026-12-11"]
+
+
+def test_load_missing_date_raises_file_not_found(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_digests(TARGET_DATE, tmp_path)

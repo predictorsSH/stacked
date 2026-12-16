@@ -1,8 +1,10 @@
-from datetime import datetime
+import json
+from datetime import date, datetime
+from pathlib import Path
 from typing import Literal
 
 import anthropic
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
 
 from stacked.core.config import DIGEST_EFFORT, DIGEST_MAX_TOKENS, DIGEST_MODEL
 from stacked.pipeline.source.hackernews import HNArticleWithContent
@@ -51,7 +53,7 @@ class ArticleDigest(BaseModel):
 
 
 class DigestRecord(BaseModel):
-    source: str = Field(description="글 출처. 예: hackernews")
+    source: str = Field(description="글 출처. 예: hackernews", default="hackernews")
     source_id: str = Field(description="출처에서의 글 ID. HN이면 HNArticle.object_id")
     title: str
     url: str | None
@@ -98,3 +100,37 @@ def generate_digest(client: anthropic.Anthropic, article: HNArticleWithContent) 
             f"LLM 응답에 요약 결과가 없습니다 (object_id={article.object_id}, stop_reason={response.stop_reason})"
         )
     return response.parsed_output
+
+
+def build_digest_record(article: HNArticleWithContent, digest: ArticleDigest, *, generated_at: datetime):
+    return DigestRecord(
+        source_id=article.object_id,
+        title=article.title,
+        url=article.url,
+        model=DIGEST_MODEL,
+        generated_at=generated_at,
+        digest=digest,
+    )
+
+
+_RECORDS = TypeAdapter(list[DigestRecord])
+
+
+def save_digests(target_date: date, records: list[DigestRecord], base_dir: Path) -> Path:
+    base_dir.mkdir(parents=True, exist_ok=True)
+    path = base_dir / f"{target_date.isoformat()}.json"
+    path.write_bytes(_RECORDS.dump_json(records, indent=2))
+    _update_index(target_date, base_dir)
+    return path
+
+
+def load_digests(target_date: date, base_dir: Path) -> list[DigestRecord]:
+    path = base_dir / f"{target_date.isoformat()}.json"
+    return _RECORDS.validate_json(path.read_bytes())
+
+
+def _update_index(target_date: date, base_dir: Path) -> None:
+    index_path = base_dir / "index.json"
+    dates = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else []
+    dates = sorted(set(dates) | {target_date.isoformat()})
+    index_path.write_text(json.dumps(dates, indent=2), encoding="utf-8")
