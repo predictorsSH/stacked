@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Stacked</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+    <header class="header">
+        <div class="header-inner">
+            <h1 class="logo">Stacked</h1>
+            <label class="date-picker">
+                <span class="visually-hidden">날짜</span>
+                <select id="date-select" disabled></select>
+            </label>
+            <nav class="pager" aria-label="글 넘기기">
+                <button id="prev-button" class="pager-button" type="button" aria-label="이전 글" disabled>←</button>
+                <span id="article-counter" class="pager-counter" aria-live="polite"></span>
+                <button id="next-button" class="pager-button" type="button" aria-label="다음 글" disabled>→</button>
+            </nav>
+        </div>
+    </header>
+    <p class="hint">영어 문장을 길게 누르는 동안 한국어 번역이 보입니다.</p>
+    <main id="article-track" class="article-track"></main>
+</body>
+</html>

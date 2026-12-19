@@ -1,0 +1,468 @@
+/*
+ * 색: 흰 종이에 가까운 따뜻한 배경과 짙은 회색 글자로 오래 읽어도 눈이 덜 피로하게 한다.
+ * 강조 표시는 형광펜처럼 글자 아래쪽만 칠해서 문장 흐름을 끊지 않는다.
+ */
+
+:root {
+    --color-text: #1d1c1a;
+    --color-text-soft: #3b3935;
+    --color-muted: #6b6862;
+    --color-background: #fbfaf7;
+    --color-surface: #f2f0eb;
+    --color-border: #e4e1da;
+    --color-accent: #b3461f;
+    --color-link: #1f5fbf;
+    --color-technical: #d4e6ff;
+    --color-technical-strong: #1d5bb8;
+    --color-general: #ffeaa0;
+    --color-general-strong: #8a5a00;
+    --color-translated: #eaf3ec;
+
+    --content-width: 960px;
+    --reading-width: 600px;
+    --side-width: 260px;
+    --page-padding: 20px;
+    --radius: 12px;
+    --header-height: 60px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --color-text: #ecebe7;
+        --color-text-soft: #d4d2cc;
+        --color-muted: #9d9a93;
+        --color-background: #151513;
+        --color-surface: #1f1e1b;
+        --color-border: #2f2e2a;
+        --color-accent: #f08a5d;
+        --color-link: #7fb0ff;
+        --color-technical: #20406a;
+        --color-technical-strong: #8dbaff;
+        --color-general: #5a4713;
+        --color-general-strong: #f0c45a;
+        --color-translated: #17281d;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    max-width: var(--content-width);
+    margin: 0 auto;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
+    color: var(--color-text);
+    background: var(--color-background);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+}
+
+a {
+    color: var(--color-link);
+    text-underline-offset: 3px;
+}
+
+button,
+select {
+    font: inherit;
+    color: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* 머리말: 로고, 날짜 선택, 글 넘기기를 한 줄에 둔다. 스크롤해도 위에 붙어 있다. */
+
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0 var(--page-padding);
+    background: color-mix(in srgb, var(--color-background) 88%, transparent);
+    border-bottom: 1px solid var(--color-border);
+    backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
+}
+
+.header-inner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--header-height);
+}
+
+.logo {
+    margin: 0 auto 0 0;
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+}
+
+/* 기본 화살표 대신 글자색을 따르는 꺾쇠를 그려서 두 모드에서 같은 모양으로 보이게 한다. */
+#date-select {
+    height: 40px;
+    padding: 0 28px 0 12px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-soft);
+    background:
+        linear-gradient(45deg, transparent 50%, currentColor 50%) right 15px center / 5px 5px no-repeat,
+        linear-gradient(-45deg, transparent 50%, currentColor 50%) right 10px center / 5px 5px no-repeat,
+        var(--color-surface);
+    border: 0;
+    border-radius: 999px;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    background: var(--color-surface);
+    border-radius: 999px;
+}
+
+.pager-button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 1rem;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background-color 0.15s, opacity 0.15s;
+}
+
+.pager-button:not(:disabled):active {
+    background: var(--color-border);
+}
+
+.pager-button:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+.pager-counter {
+    min-width: 36px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--color-muted);
+}
+
+.hint,
+.message {
+    margin: 16px var(--page-padding) 0;
+    font-size: 0.8125rem;
+    color: var(--color-muted);
+}
+
+/* 글 목록: 글을 가로로 나란히 두고 한 번에 하나씩 넘긴다. */
+
+.article-track {
+    display: flex;
+    align-items: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.article-track::-webkit-scrollbar {
+    display: none;
+}
+
+.article-track > * {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+/*
+ * 글 하나: 출처, 제목, 리드, 핵심 내용, 원문 링크 순서.
+ * 핵심 표현은 끝(넓은 화면에서는 오른쪽)에 모은다.
+ */
+
+.article {
+    padding: 28px var(--page-padding) 48px;
+}
+
+.article-body {
+    max-width: var(--reading-width);
+}
+
+.meta {
+    margin-bottom: 12px;
+    line-height: 1.45;
+}
+
+.meta p {
+    margin: 0;
+}
+
+.meta-origin {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--color-accent);
+}
+
+.meta-curator {
+    font-size: 0.8125rem;
+    color: var(--color-muted);
+}
+
+.meta-curator a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.meta-curator a:hover {
+    text-decoration: underline;
+}
+
+.headline {
+    margin: 0 0 20px;
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+}
+
+.section {
+    margin-top: 32px;
+}
+
+/* 스마트 브레비티의 굵은 머리말("핵심 내용:"). 본문보다 작게 두어 내용이 먼저 읽히게 한다. */
+.axiom {
+    margin: 0 0 10px;
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.axiom::after {
+    content: ":";
+}
+
+.point-list,
+.expression-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.point-list li {
+    position: relative;
+    padding-left: 16px;
+}
+
+.point-list li + li {
+    margin-top: 6px;
+}
+
+/* 점을 첫 줄 가운데에 맞춘다. top은 문장 칸의 위 여백과 줄 높이의 절반을 더한 값이다. */
+.point-list li::before {
+    content: "";
+    position: absolute;
+    top: calc(6px + 0.8em);
+    left: 0;
+    width: 5px;
+    height: 5px;
+    background: var(--color-accent);
+    border-radius: 50%;
+}
+
+.go-deeper {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 32px;
+    padding: 0 20px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--color-text);
+    text-decoration: none;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    transition: background-color 0.15s;
+}
+
+.go-deeper:hover,
+.go-deeper:active {
+    background: var(--color-surface);
+}
+
+/*
+ * 문장: 영어와 한국어를 같은 칸에 겹쳐 두고 보이는 쪽만 바꾼다.
+ * 칸 높이가 둘 중 긴 쪽에 맞춰지므로 바꿀 때 화면이 흔들리지 않는다.
+ */
+
+.sentence {
+    display: grid;
+    margin: 0 -10px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: background-color 0.2s, box-shadow 0.2s;
+}
+
+.sentence-en,
+.sentence-ko {
+    grid-area: 1 / 1;
+    margin: 0;
+}
+
+.sentence-ko {
+    visibility: hidden;
+    word-break: keep-all;
+}
+
+.sentence.is-translated {
+    background: var(--color-translated);
+}
+
+.sentence.is-translated .sentence-en {
+    visibility: hidden;
+}
+
+.sentence.is-translated .sentence-ko {
+    visibility: visible;
+}
+
+.lede {
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.55;
+    letter-spacing: -0.01em;
+}
+
+.point {
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    color: var(--color-text-soft);
+}
+
+/* 글자 아래 절반만 칠해서 줄 간격이 촘촘해 보이지 않게 한다. */
+mark {
+    padding: 0 1px;
+    color: inherit;
+    background: transparent;
+    border-radius: 2px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+mark.kind-technical {
+    background: linear-gradient(transparent 50%, var(--color-technical) 50%);
+}
+
+mark.kind-general {
+    background: linear-gradient(transparent 50%, var(--color-general) 50%);
+}
+
+/* 핵심 표현: 모바일에서는 본문 아래 카드, 넓은 화면에서는 오른쪽 목록. */
+
+.expression-list {
+    background: var(--color-surface);
+    border-radius: var(--radius);
+}
+
+.expression {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+    padding: 12px 16px;
+}
+
+.expression + .expression {
+    border-top: 1px solid var(--color-border);
+}
+
+.expression-kind {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    padding: 1px 8px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    border-radius: 999px;
+}
+
+.kind-technical .expression-kind {
+    color: var(--color-technical-strong);
+    background: var(--color-technical);
+}
+
+.kind-general .expression-kind {
+    color: var(--color-general-strong);
+    background: var(--color-general);
+}
+
+.expression-base {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.expression-meaning {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    word-break: keep-all;
+}
+
+/* 넓은 화면에서는 핵심 표현을 본문 오른쪽에 둔다. */
+
+@media (min-width: 760px) {
+    :root {
+        --page-padding: 32px;
+    }
+
+    .article {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-width);
+        gap: 56px;
+        align-items: start;
+        padding-top: 40px;
+    }
+
+    .headline {
+        font-size: 2.125rem;
+    }
+
+    .article-side .section {
+        margin-top: 4px;
+    }
+
+    .expression-list {
+        background: transparent;
+    }
+
+    .expression {
+        padding: 12px 0;
+    }
+}
