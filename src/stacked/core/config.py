@@ -1,6 +1,7 @@
 ARTICLES_PER_DAY = 3
 MATURITY_DAYS = 5
 RAW_DATA_PATH = "data/raw/hn/"
+DIGEST_DATA_PATH = "data/digests/"
 TIMEZONE = "Asia/Seoul"
 
 # Hacker News

@@ -103,6 +103,8 @@ def select_top_articles(articles: list[HNArticle], n: int = HN_CANDIDATES_PER_DA
 def fetch_hn_contents(articles: list[HNArticle], n: int = ARTICLES_PER_DAY) -> list[HNArticleWithContent]:
     """points 높은 것부터 본문 가져오기를 시도하고, 실패한 글은 건너뛴다. 본문 가져오기 성공한 최대 ARTICLES_PER_DAY개의 글을 반환한다."""
 
+    # TODO: 해당 함수는 articles이 정렬되어있다는 전제에서 실행되므로, 정렬되어 있지 않으면 에러를 돌려줘야한다.
+
     results = []
     for article in articles:
         if len(results) >= n:
