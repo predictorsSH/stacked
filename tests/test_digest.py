@@ -19,6 +19,7 @@ from stacked.digest import (
     save_digests,
 )
 from stacked.pipeline.source.hackernews import HNArticleWithContent
+from stacked.storage import LocalStorage
 
 EN = "The team added rate limiting to keep the API from being overwhelmed by bots."
 KO = "팀은 API가 봇에 의해 과부하되지 않도록 요청 속도 제한을 추가했다."
@@ -215,10 +216,10 @@ def test_build_digest_record_fills_fields_from_article():
 def test_save_then_load_returns_same_records(tmp_path):
     record = make_test_record()
 
-    path = save_digests(TARGET_DATE, [record], tmp_path)
-    loaded = load_digests(TARGET_DATE, tmp_path)
+    key = save_digests(TARGET_DATE, [record], LocalStorage(tmp_path))
+    loaded = load_digests(TARGET_DATE, LocalStorage(tmp_path))
 
-    assert path == tmp_path / "2026-12-11.json"
+    assert key == "2026-12-11.json"
     assert loaded == [record]
     assert loaded[0].generated_at.utcoffset() == GENERATED_AT.utcoffset()
 
@@ -226,26 +227,26 @@ def test_save_then_load_returns_same_records(tmp_path):
 def test_save_creates_missing_base_dir(tmp_path):
     base_dir = tmp_path / "data" / "digests"
 
-    save_digests(TARGET_DATE, [make_test_record()], base_dir)
+    save_digests(TARGET_DATE, [make_test_record()], LocalStorage(base_dir))
 
     assert (base_dir / "2026-12-11.json").exists()
 
 
 def test_save_adds_date_to_index_in_order(tmp_path):
-    save_digests(date(2026, 12, 11), [make_test_record()], tmp_path)
-    save_digests(date(2026, 12, 9), [make_test_record()], tmp_path)
+    save_digests(date(2026, 12, 11), [make_test_record()], LocalStorage(tmp_path))
+    save_digests(date(2026, 12, 9), [make_test_record()], LocalStorage(tmp_path))
 
     assert read_index(tmp_path) == ["2026-12-09", "2026-12-11"]
 
 
 def test_save_same_date_twice_overwrites_file_and_keeps_one_index_entry(tmp_path):
-    save_digests(TARGET_DATE, [make_test_record(), make_test_record()], tmp_path)
-    save_digests(TARGET_DATE, [make_test_record()], tmp_path)
+    save_digests(TARGET_DATE, [make_test_record(), make_test_record()], LocalStorage(tmp_path))
+    save_digests(TARGET_DATE, [make_test_record()], LocalStorage(tmp_path))
 
-    assert len(load_digests(TARGET_DATE, tmp_path)) == 1
+    assert len(load_digests(TARGET_DATE, LocalStorage(tmp_path))) == 1
     assert read_index(tmp_path) == ["2026-12-11"]
 
 
 def test_load_missing_date_raises_file_not_found(tmp_path):
     with pytest.raises(FileNotFoundError):
-        load_digests(TARGET_DATE, tmp_path)
+        load_digests(TARGET_DATE, LocalStorage(tmp_path))
