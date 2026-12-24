@@ -298,3 +298,6 @@ response_example.json
 # AWS SAM
 .aws-sam/
 samconfig.toml
+
+# 로컬에서 data/digests를 가리키는 심볼릭 링크
+/web/digests

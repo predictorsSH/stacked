@@ -1,9 +1,8 @@
 import { createCarousel } from "./carousel.js";
 import { createElement, renderArticle } from "./render.js";
 
-// 로컬에서는 프로젝트 루트를 서버로 띄우고 /web/을 연다.
-// 배포(#24)할 때 이 경로를 바꾼다.
-const DIGESTS_BASE_URL = new URL("../data/digests/", location.href);
+// 배포한 S3 버킷과 같은 구조다. 로컬에서는 web/digests가 data/digests를 가리키는 심볼릭 링크다.
+const DIGESTS_BASE_URL = new URL("digests/", location.href);
 
 const dateSelect = document.querySelector("#date-select");
 const articleTrack = document.querySelector("#article-track");
