@@ -9,6 +9,7 @@ from stacked.core.config import DIGEST_DATA_PATH
 from stacked.core.dates import TZ, resolve_target_date
 from stacked.digest import DigestGenerationError, build_digest_record, generate_digest, save_digests
 from stacked.pipeline.source.hackernews import collect_hackernews, fetch_hn_contents, select_top_articles
+from stacked.storage import LocalStorage, S3Storage
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ class NoDigestError(Exception):
     """저장할 digest가 없음"""
 
 
-def run_daily(target_date: date | None, *, client: anthropic.Anthropic, base_dir: Path) -> Path:
+def run_daily(target_date: date | None, *, client: anthropic.Anthropic, storage: LocalStorage | S3Storage) -> str:
     target_date = resolve_target_date(target_date)
     hn_articles = collect_hackernews(target_date)
     sorted_hn_articles = select_top_articles(hn_articles)
@@ -35,7 +36,7 @@ def run_daily(target_date: date | None, *, client: anthropic.Anthropic, base_dir
     if not digest_records:
         raise NoDigestError(f"저장할 digest가 없습니다 (target_date={target_date})")
 
-    return save_digests(target_date, digest_records, base_dir)
+    return save_digests(target_date, digest_records, storage)
 
 
 def main() -> None:
@@ -51,8 +52,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     client = anthropic.Anthropic()
-    path = run_daily(args.date, client=client, base_dir=Path(DIGEST_DATA_PATH))
-    logger.info("저장 완료: %s", path)
+    storage = LocalStorage(Path(DIGEST_DATA_PATH))
+    key = run_daily(args.date, client=client, storage=storage)
+    logger.info("저장 완료: %s", key)
 
 
 if __name__ == "__main__":

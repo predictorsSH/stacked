@@ -6,6 +6,7 @@ from stacked import run
 from stacked.digest import ArticleDigest, DigestGenerationError, SentencePair, load_digests
 from stacked.pipeline.source.hackernews import HNArticleWithContent
 from stacked.run import NoDigestError
+from stacked.storage import LocalStorage
 
 
 def make_test_digest() -> ArticleDigest:
@@ -36,8 +37,8 @@ def test_run_daily_skips_article_with_digest_generation_error(monkeypatch, tmp_p
     monkeypatch.setattr(run, "fetch_hn_contents", lambda articles: articles_with_content)
     monkeypatch.setattr(run, "generate_digest", fake_generate_digest)
 
-    _ = run.run_daily(date(2026, 12, 14), client=None, base_dir=tmp_path)
-    loaded = load_digests(date(2026, 12, 14), tmp_path)
+    _ = run.run_daily(date(2026, 12, 14), client=None, storage=LocalStorage(tmp_path))
+    loaded = load_digests(date(2026, 12, 14), LocalStorage(tmp_path))
 
     assert [record.source_id for record in loaded] == ["a", "c"]
 
@@ -65,7 +66,7 @@ def test_run_daily_no_digest_error(monkeypatch, tmp_path):
     monkeypatch.setattr(run, "generate_digest", fake_generate_digest)
 
     with pytest.raises(NoDigestError):
-        _ = run.run_daily(date(2026, 12, 14), client=None, base_dir=tmp_path)
+        _ = run.run_daily(date(2026, 12, 14), client=None, storage=LocalStorage(tmp_path))
 
     assert not (tmp_path / "2026-12-14.json").exists()
     assert not (tmp_path / "index.json").exists()

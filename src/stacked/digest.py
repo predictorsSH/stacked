@@ -1,6 +1,5 @@
 import json
 from datetime import date, datetime
-from pathlib import Path
 from typing import Literal
 
 import anthropic
@@ -8,6 +7,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_valid
 
 from stacked.core.config import DIGEST_EFFORT, DIGEST_MAX_TOKENS, DIGEST_MODEL
 from stacked.pipeline.source.hackernews import HNArticleWithContent
+from stacked.storage import LocalStorage, S3Storage
 
 DIGEST_SYSTEM_PROMPT = """\
 영어 기술 글을 한국 개발자를 위한 학습 자료로 바꾼다. 독자는 영어 기술 문서를 읽을 수 있는 개발자다.
@@ -116,21 +116,24 @@ def build_digest_record(article: HNArticleWithContent, digest: ArticleDigest, *,
 _RECORDS = TypeAdapter(list[DigestRecord])
 
 
-def save_digests(target_date: date, records: list[DigestRecord], base_dir: Path) -> Path:
-    base_dir.mkdir(parents=True, exist_ok=True)
-    path = base_dir / f"{target_date.isoformat()}.json"
-    path.write_bytes(_RECORDS.dump_json(records, indent=2))
-    _update_index(target_date, base_dir)
-    return path
+def save_digests(target_date: date, records: list[DigestRecord], storage: LocalStorage | S3Storage) -> str:
+    key = f"{target_date.isoformat()}.json"
+    storage.write(key=key, data=_RECORDS.dump_json(records, indent=2))
+    _update_index(target_date, storage)
+    return key
 
 
-def load_digests(target_date: date, base_dir: Path) -> list[DigestRecord]:
-    path = base_dir / f"{target_date.isoformat()}.json"
-    return _RECORDS.validate_json(path.read_bytes())
+def load_digests(target_date: date, storage: LocalStorage | S3Storage) -> list[DigestRecord]:
+    key = f"{target_date.isoformat()}.json"
+    data = storage.read(key=key)
+    if data is None:
+        raise FileNotFoundError(key)
+    return _RECORDS.validate_json(data)
 
 
-def _update_index(target_date: date, base_dir: Path) -> None:
-    index_path = base_dir / "index.json"
-    dates = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else []
+def _update_index(target_date: date, storage: LocalStorage | S3Storage) -> None:
+    key = "index.json"
+    data = storage.read(key)
+    dates = json.loads(data) if data is not None else []
     dates = sorted(set(dates) | {target_date.isoformat()})
-    index_path.write_text(json.dumps(dates, indent=2), encoding="utf-8")
+    storage.write(key=key, data=json.dumps(dates, indent=2).encode("utf-8"))
