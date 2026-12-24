@@ -1,0 +1,49 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+
+Parameters:
+  DigestBucketName:
+    Type: String
+  AnthropicFederationRuleId:
+    Type: String
+  AnthropicOrganizationId:
+    Type: String
+  AnthropicServiceAccountId:
+    Type: String
+
+Resources:
+  DailyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 600
+      Environment:
+        Variables:
+          DIGEST_BUCKET: !Ref DigestBucketName
+          ANTHROPIC_FEDERATION_RULE_ID: !Ref AnthropicFederationRuleId
+          ANTHROPIC_ORGANIZATION_ID: !Ref AnthropicOrganizationId
+          ANTHROPIC_SERVICE_ACCOUNT_ID: !Ref AnthropicServiceAccountId
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub arn:aws:s3:::${DigestBucketName}/digests/*
+            - Effect: Allow
+              Action: [s3:ListBucket]
+              Resource: !Sub arn:aws:s3:::${DigestBucketName}
+            - Effect: Allow
+              Action: [sts:GetWebIdentityToken]
+              Resource: "*"
+      Events:
+        DailySchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 6 * * ? *)
+            ScheduleExpressionTimezone: Asia/Seoul
+    Metadata:
+      DockerContext: .
+      Dockerfile: Dockerfile
+      DockerTag: latest
