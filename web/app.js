@@ -1,4 +1,6 @@
 import { createCarousel } from "./carousel.js";
+import { toPublishDate } from "./dates.js";
+import { setupIntro } from "./intro.js";
 import { createElement, renderArticle } from "./render.js";
 
 // 배포한 S3 버킷과 같은 구조다. 로컬에서는 web/digests가 data/digests를 가리키는 심볼릭 링크다.
@@ -31,7 +33,7 @@ async function showDate(date) {
     renderMessage("불러오는 중입니다.");
     try {
         const records = await fetchJson(`${date}.json`);
-        articleTrack.replaceChildren(...records.map(renderArticle));
+        articleTrack.replaceChildren(...records.map((record) => renderArticle(record, date)));
         carousel.reset();
     } catch (error) {
         renderMessage(error.message);
@@ -60,7 +62,10 @@ async function main() {
     }
 
     const newestFirst = [...dates].reverse();
-    const options = newestFirst.map((date) => createElement("option", { text: date, attributes: { value: date } }));
+    // 보이는 글자는 Stacked에 소개된 날짜고, value는 JSON 파일 이름인 글이 올라온 날짜다.
+    const options = newestFirst.map((date) =>
+        createElement("option", { text: toPublishDate(date), attributes: { value: date } }),
+    );
     dateSelect.replaceChildren(...options);
     dateSelect.disabled = false;
 
@@ -74,3 +79,7 @@ async function main() {
 }
 
 main();
+setupIntro({
+    dialog: document.querySelector("#intro"),
+    helpButton: document.querySelector("#help-button"),
+});

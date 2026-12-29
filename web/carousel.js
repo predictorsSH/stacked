@@ -39,7 +39,8 @@ export function createCarousel({ track, counter, prevButton, nextButton }) {
     nextButton.addEventListener("click", () => go(currentIndex() + 1));
     track.addEventListener("scrollend", update);
     document.addEventListener("keydown", (event) => {
-        if (event.target instanceof HTMLSelectElement) {
+        // 날짜를 고르는 중이거나 사용법 창이 열려 있으면 글을 넘기지 않는다.
+        if (event.target instanceof HTMLSelectElement || document.querySelector("dialog[open]")) {
             return;
         }
         if (event.key === "ArrowLeft") {
