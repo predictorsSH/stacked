@@ -14,6 +14,7 @@ HN_CANDIDATES_PER_DAY = 10
 
 # 원문 수집
 CONTENT_TIMEOUT = 10
+CONTENT_MIN_LENGTH = 500
 CONTENT_USER_AGENT = "Mozilla/5.0 (compatible; stacked/0.1)"
 
 # LLM
