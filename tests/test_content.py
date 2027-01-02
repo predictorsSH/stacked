@@ -1,17 +1,18 @@
 import httpx
 import pytest
 
+from stacked.core.config import CONTENT_MIN_LENGTH
 from stacked.pipeline import content
 from stacked.pipeline.content import ContentFetchError, fetch_content
 
 
 def test_fetch_content_return_text(monkeypatch):
-    test_text = "AI 시대가 왔다"
+    test_text = "가" * CONTENT_MIN_LENGTH
 
     def fake_get(url, **kwargs):
         return httpx.Response(
             200,
-            html="<html><body><article><p>AI 시대가 왔다</p></article></body></html>",
+            html=f"<html><body><article><p>{test_text}</p></article></body></html>",
             request=httpx.Request("GET", url),
         )
 
@@ -74,4 +75,19 @@ def test_fetch_content_no_main_text(monkeypatch):
 
     monkeypatch.setattr(content.httpx, "get", fake_get)
     with pytest.raises(ContentFetchError, match="본문을 찾지"):
+        fetch_content("http://test.com")
+
+
+def test_fetch_content_too_short(monkeypatch):
+    short_text = "가" * (CONTENT_MIN_LENGTH - 1)
+
+    def fake_get(url, **kwargs):
+        return httpx.Response(
+            200,
+            html=f"<html><body><article><p>{short_text}</p></article></body></html>",
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(content.httpx, "get", fake_get)
+    with pytest.raises(ContentFetchError, match="본문이 너무 짧습니다"):
         fetch_content("http://test.com")

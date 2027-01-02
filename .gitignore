@@ -292,6 +292,7 @@ tmbootpicker.efi
 /data
 
 # private
+/docs/
 ROADMAP.md
 response_example.json
 

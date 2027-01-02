@@ -1,7 +1,7 @@
 import httpx
 import trafilatura
 
-from stacked.core.config import CONTENT_TIMEOUT, CONTENT_USER_AGENT
+from stacked.core.config import CONTENT_MIN_LENGTH, CONTENT_TIMEOUT, CONTENT_USER_AGENT
 
 
 class ContentFetchError(Exception):
@@ -28,5 +28,7 @@ def fetch_content(url: str, *, timeout: float = CONTENT_TIMEOUT) -> str:
     text = trafilatura.extract(response.text)
     if text is None:
         raise ContentFetchError(f"본문을 찾지 못했습니다: {url}")
+    if len(text) < CONTENT_MIN_LENGTH:
+        raise ContentFetchError(f"본문이 너무 짧습니다 (length={len(text)}, min={CONTENT_MIN_LENGTH}): {url}")
 
     return text
